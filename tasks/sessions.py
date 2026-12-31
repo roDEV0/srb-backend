@@ -77,13 +77,17 @@ async def check_new_name(instance: Player, data: dict):
             new_username=data['name'],
         )
 
-        await new_event.create()
+        await new_event.save()
 
     return data['name']
 
 async def compare_active_sessions(session: aiohttp.ClientSession, manager: SessionManager, relationships: RelationshipManager):
     logger.info("Starting the compare active sessions process")
-    uuids = set(item['uuid'] for item in (await get_request(session, 'online'))['players'])
+    online_players = await get_request(session, 'online')
+    if not online_players:
+        return
+
+    uuids = set(item['uuid'] for item in online_players['players'])
 
     positions = await position_request(session)
     position_map = {format_uuid(player['uuid']): {'x': player['x'], 'y': player['y'], 'z': player['z']} for player in positions['players'] if player['world'] == 'minecraft_overworld'}
@@ -92,35 +96,38 @@ async def compare_active_sessions(session: aiohttp.ClientSession, manager: Sessi
     new_sessions = []
     new_uuids = uuids - set(manager.active)
     existing_sessions = await ActiveSession.filter(uuid__in=new_uuids)
-    existing_map = {active_instance.uuid: active_instance for active_instance in existing_sessions}
+    existing_session_map = {active_instance.uuid: active_instance for active_instance in existing_sessions}
     for uuid in new_uuids:
-        if uuid not in existing_map:
+        if uuid not in existing_session_map:
             new_instance = ActiveSession(
                 uuid=uuid,
                 start_time=datetime.now(timezone.utc)
             )
             new_sessions.append(new_instance)
         else:
-            new_instance = existing_map[uuid]
+            new_instance = existing_session_map[uuid]
         manager.active[uuid] = LocalActiveSession.from_active_session(new_instance)
     await ActiveSession.bulk_create(new_sessions)
 
     # Lost Players
     lost_uuids = set(manager.active) - uuids
-    lost_instances = await Player.filter(uuid__in=lost_uuids)
-    lost_instances_by_uuid = {instance.uuid: instance for instance in lost_instances}
+    existing_lost_players = await Player.filter(uuid__in=lost_uuids)
+    existing_lost_players_map = {instance.uuid: instance for instance in existing_lost_players}
 
-    for instance in await handle_new_players(session, [uuid for uuid in lost_uuids if uuid not in lost_instances_by_uuid]):
-        lost_instances_by_uuid[instance.uuid] = instance
+    for instance in await handle_new_players(session, [uuid for uuid in lost_uuids if uuid not in existing_lost_players_map]):
+        existing_lost_players_map[instance.uuid] = instance
 
-    popped_data_by_uuid = {uuid: manager.end_session(uuid) for uuid in lost_instances_by_uuid if uuid in manager.active}
+    popped_data_by_uuid = {uuid: manager.end_session(uuid) for uuid in existing_lost_players_map if uuid in manager.active}
 
-    new_session_instances = []
+    ended_sessions = []
 
-    for uuid, player in lost_instances_by_uuid.items():
+    for uuid, player in existing_lost_players_map.items():
         session_data = popped_data_by_uuid[uuid]
 
-        new_session_instances.append(
+        if not session_data:
+            return
+
+        ended_sessions.append(
             Session(
                 player=player,
                 start_time=session_data["start_time"],
@@ -131,7 +138,8 @@ async def compare_active_sessions(session: aiohttp.ClientSession, manager: Sessi
             )
         )
 
-    await Session.bulk_create(new_session_instances)
+    await Session.bulk_create(ended_sessions)
+    await ActiveSession.filter(uuid__in=list(popped_data_by_uuid)).delete()
 
     all_player_instances = await Player.filter(uuid__in=uuids)
     all_player_data = await post_request(session, 'players', list(uuids))
@@ -144,7 +152,8 @@ async def compare_active_sessions(session: aiohttp.ClientSession, manager: Sessi
             user.gold = user_data['stats']['balance']
             user.active = True
 
-    await Player.bulk_update(all_player_instances, fields=['name', 'gold', 'active'])
+    if all_player_instances:
+        await Player.bulk_update(all_player_instances, fields=['name', 'gold', 'active'])
 
     for local in manager.active.values():
         if local.player_uuid in position_map:

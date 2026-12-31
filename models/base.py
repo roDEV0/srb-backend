@@ -11,7 +11,7 @@ class Player(Model):
     active = fields.BooleanField(default=True)
 
 class Town(Model):
-    id = fields.IntField(pk=True)
+    id = fields.IntField(primary_key=True)
     uuid = fields.data.CharField(max_length=64, unique=True)
     name = fields.CharField(max_length=64, null=False)
     town_blocks = fields.JSONField(null=True)
@@ -20,7 +20,7 @@ class Town(Model):
 
 
 class Nation(Model):
-    id = fields.IntField(pk=True)
+    id = fields.IntField(primary_key=True)
     uuid = fields.CharField(max_length=64, unique=True)
     name = fields.CharField(max_length=64, null=False)
     created_at = fields.DatetimeField(auto_now_add=True)

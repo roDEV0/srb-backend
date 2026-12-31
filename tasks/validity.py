@@ -7,6 +7,8 @@ from requester import post_request
 from models.events.player_events import InactiveKickEvent
 from tasks.relationships import RelationshipManager
 
+from tortoise.transactions import in_transaction
+
 
 async def refresh_queue(manager: RelationshipManager):
     active_players = await Player.filter(active=True).all()
@@ -20,15 +22,25 @@ async def check_validity(session: ClientSession, manager: RelationshipManager):
     if not player_data:
         return
 
-    instances = await Player.filter(uuid__in=to_check).all()
+    instances = await Player.filter(uuid__in=to_check, active=True).all()
     instances_map = {player.uuid: player for player in instances}
 
-    new_inactive_events = []
+    cutoff = datetime.now(timezone.utc) - timedelta(days=30)
+    inactive_players = []
+    new_events = []
 
-    for player in player_data:
-        if (datetime.now(timezone.utc).timestamp() - (player['timestamps']['lastOnline'] / 1000)) > timedelta(days=30).total_seconds():
-            new_inactive_events.append(InactiveKickEvent(player=instances_map[player['uuid']], last_online=datetime.fromtimestamp(player['timestamps']['lastOnline'] / 1000, tz=timezone.utc)))
-            instances_map[player['uuid']].active = False
+    for data in player_data:
+        player = instances_map.get(data['uuid'])
+        if player is None:
+            continue
 
-    await Player.bulk_update(new_inactive_events, fields=['active']) if new_inactive_events else None
-    await InactiveKickEvent.bulk_create(new_inactive_events) if new_inactive_events else None
+        last_online = datetime.fromtimestamp(data['timestamps']['lastOnline'] / 1000, tz=timezone.utc)
+        if last_online < cutoff:
+            player.active = False
+            inactive_players.append(player)
+            new_events.append(InactiveKickEvent(player=player, last_online=last_online))
+
+    if inactive_players:
+        async with in_transaction():
+            await Player.bulk_update(inactive_players, fields=['active'])
+            await InactiveKickEvent.bulk_create(new_events)

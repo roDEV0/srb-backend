@@ -78,11 +78,14 @@ async def handle_event(event: ServerSentEvent, session: aiohttp.ClientSession):
 
         nation = await handle_unknown_item(session, 'nations', data['nation']['uuid']) if not nation else nation
 
-        await NationNameChangeEvent.create(
-            nation=nation,
-            old_name=data['oldName'],
-            new_name=data['nation']['name']
-        ) if nation else None
+        if nation:
+            nation.name = data['nation']['name']
+            await nation.save(update_fields=['name'])
+            await NationNameChangeEvent.create(
+                nation=nation,
+                old_name=data['oldName'],
+                new_name=nation.name
+            )
 
     if event.event == "NationKingChanged":
         nation, old_king, new_king = await asyncio.gather(
@@ -162,11 +165,14 @@ async def handle_event(event: ServerSentEvent, session: aiohttp.ClientSession):
 
         town = town if town else (await handle_unknown_item(session, 'towns', data['town']['uuid']))
 
-        await TownNameChangeEvent.create(
-            town=town,
-            old_name=data['oldName'],
-            new_name=data['town']['name']
-        ) if town else None
+        if town:
+            town.name = data['town']['name']
+            await town.save(update_fields=['name'])
+            await TownNameChangeEvent.create(
+                town=town,
+                old_name=data['oldName'],
+                new_name=town.name
+            )
 
     if event.event == "TownMayorChanged":
         town, new_mayor, old_mayor = await asyncio.gather(
@@ -209,8 +215,11 @@ async def handle_event(event: ServerSentEvent, session: aiohttp.ClientSession):
         town = await Town.get_or_none(uuid=data['town']['uuid'])
         mayor = await Player.get_or_none(uuid=data['mayor']['uuid'])
 
+        print(town)
+        print(mayor)
+
         town = town if town else (await handle_unknown_item(session, 'towns', data["town"]["uuid"]))
-        mayor = mayor if mayor else (await handle_unknown_item(session, 'players', data["town"]["uuid"]))
+        mayor = mayor if mayor else (await handle_unknown_item(session, 'players', data["mayor"]["uuid"]))
 
         await TownCreatedEvent.create(
             town=town,
