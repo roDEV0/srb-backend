@@ -3,3 +3,7 @@ migrations/*
 
 .idea/*
 .env
+.venv
+.zed
+
+__pycache__/

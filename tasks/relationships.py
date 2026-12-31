@@ -30,8 +30,11 @@ class RelationshipManager:
     def add_to_long_queue(self, relationships: list[str]):
         self.long_queue.extend(relationships)
 
-    def flush_queue(self):
+    def flush_priority_queue(self):
         self.priority_queue = []
+
+    def flush_long_queue(self):
+        self.long_queue = []
 
 async def check_relationships(session: ClientSession, to_check: list[str]):
     logger.info("Started relationship checks")
@@ -108,12 +111,11 @@ async def check_relationships(session: ClientSession, to_check: list[str]):
                     if uuid in player_instance_map
                 ]
             ).exclude(query).update(ended=True)
-        except Exception:
-            pass
+        except Exception as e:
+            logger.exception(e)
 
     async with in_transaction():
         try:
-            logger.debug([relationship.relationship for relationship in new_nation_relationships])
             await PlayerNationRelationship.bulk_create(new_nation_relationships, ignore_conflicts=True)
 
             query = Q()
@@ -190,5 +192,4 @@ async def recency_checks(session: ClientSession, manager: RelationshipManager):
         await check_nation(session, current_queue)
         await check_relationships(session, current_queue)
 
-    manager.flush_queue()
-
+    manager.flush_priority_queue()
