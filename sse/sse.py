@@ -215,9 +215,6 @@ async def handle_event(event: ServerSentEvent, session: aiohttp.ClientSession):
         town = await Town.get_or_none(uuid=data['town']['uuid'])
         mayor = await Player.get_or_none(uuid=data['mayor']['uuid'])
 
-        print(town)
-        print(mayor)
-
         town = town if town else (await handle_unknown_item(session, 'towns', data["town"]["uuid"]))
         mayor = mayor if mayor else (await handle_unknown_item(session, 'players', data["mayor"]["uuid"]))
 

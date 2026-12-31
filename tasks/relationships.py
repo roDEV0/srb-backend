@@ -111,8 +111,8 @@ async def check_relationships(session: ClientSession, to_check: list[str]):
                     if uuid in player_instance_map
                 ]
             ).exclude(query).update(ended=True)
-        except Exception:
-            pass
+        except Exception as e:
+            logger.exception(e)
 
     async with in_transaction():
         try:
@@ -194,4 +194,3 @@ async def recency_checks(session: ClientSession, manager: RelationshipManager):
         await check_relationships(session, current_queue)
 
     manager.flush_priority_queue()
-
