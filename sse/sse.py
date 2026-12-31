@@ -128,34 +128,34 @@ async def handle_event(event: ServerSentEvent, session: aiohttp.ClientSession):
         nation, king, capitol = await asyncio.gather(
             Nation.get_or_none(uuid=data["nation"]["uuid"]),
             Player.get_or_none(uuid=data["king"]["uuid"]),
-            Town.get_or_none(uuid=data["capitol"]["uuid"]),
+            Town.get_or_none(uuid=data["capital"]["uuid"]),
         )
 
         nation = nation if nation else (await handle_unknown_item(session, 'nations', data["nation"]["uuid"]))
         king = king if king else (await handle_unknown_item(session, 'players', data["king"]["uuid"]))
-        capitol = capitol if capitol else (await handle_unknown_item(session, 'towns', data["capitol"]["uuid"]))
+        capitol = capitol if capitol else (await handle_unknown_item(session, 'towns', data["capital"]["uuid"]))
 
         await NationCreatedEvent.create(
             nation=nation if nation else (await handle_unknown_item(session, 'nations', data["nation"]["uuid"])),
             king=king if king else (await handle_unknown_item(session, 'players', data["king"]["uuid"])),
-            capitol=capitol if capitol else (await handle_unknown_item(session, 'towns', data["capitol"]["uuid"]))
+            capitol=capitol if capitol else (await handle_unknown_item(session, 'towns', data["capital"]["uuid"]))
         ) if nation and king and capitol else None
 
     if event.event == "NationDeleted":
         nation, king, capitol = await asyncio.gather(
             Nation.get_or_none(uuid=data["nation"]["uuid"]),
             Player.get_or_none(uuid=data["king"]["uuid"]),
-            Town.get_or_none(uuid=data["capitol"]["uuid"]),
+            Town.get_or_none(uuid=data["capital"]["uuid"]),
         )
 
         nation = nation if nation else (await handle_unknown_item(session, 'nations', data["nation"]["uuid"]))
         king = king if king else (await handle_unknown_item(session, 'players', data["king"]["uuid"]))
-        capitol = capitol if capitol else (await handle_unknown_item(session, 'towns', data["capitol"]["uuid"]))
+        capitol = capitol if capitol else (await handle_unknown_item(session, 'towns', data["capital"]["uuid"]))
 
         await NationDeletedEvent.create(
             nation=nation if nation else (await handle_unknown_item(session, 'nations', data["nation"]["uuid"])),
             king=king if king else (await handle_unknown_item(session, 'players', data["king"]["uuid"])),
-            capitol=capitol if capitol else (await handle_unknown_item(session, 'towns', data["capitol"]["uuid"]))
+            capitol=capitol if capitol else (await handle_unknown_item(session, 'towns', data["capital"]["uuid"]))
         ) if nation and king and capitol else None
 
     # TOWNS

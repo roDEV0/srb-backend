@@ -30,8 +30,9 @@ from tasks.validity import check_validity
 from tests.conftest import event
 
 
-def ref(uuid):
-    return {"uuid": uuid}
+# Payload shapes follow https://earthmc.net/docs/api#server-sent-events-sse
+def ref(uuid, name="Name"):
+    return {"name": name, "uuid": uuid}
 
 
 def town_mayor(model):
@@ -45,7 +46,7 @@ def town_mayor(model):
 def nation_king_capitol(model):
     return (
         model,
-        {"nation": ref("n1"), "king": ref("p1"), "capitol": ref("t1")},
+        {"nation": ref("n1"), "king": ref("p1"), "capital": ref("t1")},
         {"nation": "n1", "king": "p1", "capitol": "t1"},
     )
 
@@ -93,10 +94,16 @@ CASES = {
     ),
     "NationKingChanged": (
         KingChangeEvent,
-        {"nation": ref("n1"), "oldKing": ref("p1"), "newKing": ref("p2")},
+        {"nation": ref("n1"), "oldKing": ref("p1"), "newKing": ref("p2"),
+                           "isCapitalChange": False},
         {"nation": "n1", "old_king": "p1", "new_king": "p2"},
     ),
 }
+
+
+# Every documented event carries a Unix timestamp in seconds
+for _, payload, _ in CASES.values():
+    payload["timestamp"] = 1774520132
 
 
 def fill_api(api, old_last_online=0):
@@ -206,4 +213,21 @@ def test_inactive_kick(api, run, days, kicks):
         assert await InactiveKickEvent.all().count() == kicks
         assert (await Player.get(uuid="p1")).active is (kicks == 0)
 
+    run(scenario)
+
+
+@pytest.mark.parametrize("missing", ["null", "omitted"])
+def test_hidden_last_online_is_not_kicked(api, run, missing):
+    """NPCs have a null lastOnline; players who opt out don't send it."""
+    async def scenario():
+        await Player.create(uuid="p1", name="Private")
+        api.add_player("p1")
+        if missing == "null":
+            api.players["p1"]["timestamps"]["lastOnline"] = None
+        else:
+            del api.players["p1"]["timestamps"]["lastOnline"]
+        manager = RelationshipManager()
+        manager.add_to_long_queue(["p1"])
+        await check_validity(api, manager)
+        assert await InactiveKickEvent.all().count() == 0
     run(scenario)

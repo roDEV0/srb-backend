@@ -34,7 +34,10 @@ async def check_validity(session: ClientSession, manager: RelationshipManager):
         if player is None:
             continue
 
-        last_online = datetime.fromtimestamp(data['timestamps']['lastOnline'] / 1000, tz=timezone.utc)
+        last_online_ms = data['timestamps'].get('lastOnline')
+        if last_online_ms is None:
+            continue
+        last_online = datetime.fromtimestamp(last_online_ms / 1000, tz=timezone.utc)
         if last_online < cutoff:
             player.active = False
             inactive_players.append(player)
