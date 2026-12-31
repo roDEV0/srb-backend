@@ -41,7 +41,7 @@ def test_logout_saves_session_and_positions(api, run):
         await poll(api, sessions, [UUID])
         await poll(api, sessions, [])
         saved = await Session.get()
-        assert saved.positions == [{"x": 1, "y": 2, "z": 3}]
+        assert [p["coordinates"] for p in saved.positions] == [{"x": 1, "y": 2, "z": 3}]
         assert saved.end_time >= saved.start_time
         assert await Player.filter(uuid=UUID).count() == 1
         assert UUID not in sessions.active

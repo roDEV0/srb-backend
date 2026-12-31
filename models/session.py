@@ -18,6 +18,7 @@ class ActiveSession(Model):
     uuid = fields.CharField(max_length=64, unique=True)
     positions = fields.JSONField(default=[])
     start_time = fields.DatetimeField(auto_now_add=True)
+    hidden = fields.BooleanField(default=False)
 
     class Meta:
         table = "active_sessions"
