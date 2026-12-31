@@ -237,22 +237,22 @@ async def handle_event(event: ServerSentEvent, session: aiohttp.ClientSession):
 
     if event.event == "TownRuined":
         town = await Town.get_or_none(uuid=data['town']['uuid'])
-        mayor = await Player.get_or_none(uuid=data['mayor']['uuid'])
+        mayor = await Player.get_or_none(uuid=data['oldMayor']['uuid'])
 
         town = town if town else (await handle_unknown_item(session, 'towns', data["town"]["uuid"]))
-        mayor = mayor if mayor else (await handle_unknown_item(session, 'players', data["mayor"]["uuid"]))
+        mayor = mayor if mayor else (await handle_unknown_item(session, 'players', data["oldMayor"]["uuid"]))
 
         await TownCollapseEvent.create(
             town=town,
-            mayor=mayor if mayor else (await handle_unknown_item(session, 'players', data["mayor"]["uuid"]))
+            mayor=mayor
         ) if town and mayor else None
 
     if event.event == "TownReclaimed":
         town = await Town.get_or_none(uuid=data['town']['uuid'])
-        mayor = await Player.get_or_none(uuid=data['mayor']['uuid'])
+        mayor = await Player.get_or_none(uuid=data['newMayor']['uuid'])
 
         town = town if town else (await handle_unknown_item(session, 'towns', data["town"]["uuid"]))
-        mayor = mayor if mayor else (await handle_unknown_item(session, 'players', data["mayor"]["uuid"]))
+        mayor = mayor if mayor else (await handle_unknown_item(session, 'players', data["newMayor"]["uuid"]))
 
         await TownReclaimedEvent.create(
             town=town,

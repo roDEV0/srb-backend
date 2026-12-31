@@ -116,7 +116,6 @@ async def check_relationships(session: ClientSession, to_check: list[str]):
 
     async with in_transaction():
         try:
-            logger.debug([relationship.relationship for relationship in new_nation_relationships])
             await PlayerNationRelationship.bulk_create(new_nation_relationships, ignore_conflicts=True)
 
             query = Q()
