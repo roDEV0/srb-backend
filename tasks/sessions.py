@@ -157,7 +157,7 @@ async def compare_active_sessions(session: aiohttp.ClientSession, manager: Sessi
 
     for local in manager.active.values():
         if local.player_uuid in position_map:
-            local.append_position(position_map[local.player_uuid])
+            local.append_position({"coordinates": position_map[local.player_uuid], "timestsamp": datetime.now(timezone.utc)})
 
     logger.info("Completed the compare active sessions process")
 
