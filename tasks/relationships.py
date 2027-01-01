@@ -7,7 +7,6 @@ from tortoise.transactions import in_transaction
 
 from models.relationships.player_relationships import PlayerTownRelationship, PlayerNationRelationship
 from requester import post_request, get_request
-from models.relationships.player_relationships import PlayerTownRelationship, PlayerNationRelationship
 from models.relationships.relationship import PlayerRelationship
 from models.base import Player, Town, Nation
 
@@ -53,7 +52,7 @@ async def check_relationships(session: ClientSession, to_check: list[str]):
             player=player_instance_map[player['uuid']],
             town=town_instance_map[player['town']['uuid']],
             relationship=PlayerRelationship.CITIZEN
-        ) for player in player_data if player['uuid'] in player_instance_map and player['town']['uuid']
+        ) for player in player_data if player['uuid'] in player_instance_map and player['town']['uuid'] in town_instance_map
     ])
 
     # Add Mayor Relationships
@@ -62,7 +61,7 @@ async def check_relationships(session: ClientSession, to_check: list[str]):
             player=player_instance_map[player['uuid']],
             town=town_instance_map[player['town']['uuid']],
             relationship=PlayerRelationship.MAYOR
-        ) for player in player_data if player['status']['isMayor'] and player['uuid'] in player_instance_map
+        ) for player in player_data if player['status']['isMayor'] and player['uuid'] in player_instance_map and player['town']['uuid'] in town_instance_map
     ])
 
     new_nation_relationships = []
@@ -74,7 +73,7 @@ async def check_relationships(session: ClientSession, to_check: list[str]):
             player=player_instance_map[player['uuid']],
             nation=nation_instance_map[player['nation']['uuid']],
             relationship=PlayerRelationship.CITIZEN
-        ) for player in player_data if player['uuid'] in player_instance_map and player['nation']['uuid']
+        ) for player in player_data if player['uuid'] in player_instance_map and player['nation']['uuid'] in nation_instance_map
     ])
 
     new_nation_relationships.extend([
@@ -82,18 +81,18 @@ async def check_relationships(session: ClientSession, to_check: list[str]):
             player=player_instance_map[player['uuid']],
             nation=nation_instance_map[player['nation']['uuid']],
             relationship=PlayerRelationship.KING
-        ) for player in player_data if player['status']['isKing'] and player['uuid'] in player_instance_map
+        ) for player in player_data if player['status']['isKing'] and player['uuid'] in player_instance_map and player['nation']['uuid'] in nation_instance_map
     ])
 
     if not new_town_relationships:
-        logger.info("Finished relationship checks with no mew relationships")
+        logger.info("Finished relationship checks with no new relationships")
 
     if not new_nation_relationships:
-        logger.info("Finished relationship checks with no mew relationships")
+        logger.info("Finished relationship checks with no new relationships")
 
     logger.info("Starting relationship transaction with database")
-    async with in_transaction():
-        try:
+    try:
+        async with in_transaction():
             await PlayerTownRelationship.bulk_create(new_town_relationships, ignore_conflicts=True)
 
             query = Q()
@@ -107,15 +106,15 @@ async def check_relationships(session: ClientSession, to_check: list[str]):
 
             await PlayerTownRelationship.filter(
                 player_id__in=[
-                    player_instance_map[uuid].id for uuid in to_check
-                    if uuid in player_instance_map
+                    player_instance_map[player['uuid']].id for player in player_data
+                    if player['uuid'] in player_instance_map
                 ]
             ).exclude(query).update(ended=True)
-        except Exception as e:
-            logger.exception(e)
+    except Exception as e:
+        logger.exception(e)
 
-    async with in_transaction():
-        try:
+    try:
+        async with in_transaction():
             await PlayerNationRelationship.bulk_create(new_nation_relationships, ignore_conflicts=True)
 
             query = Q()
@@ -129,13 +128,12 @@ async def check_relationships(session: ClientSession, to_check: list[str]):
 
             await PlayerNationRelationship.filter(
                 player_id__in=[
-                    player_instance_map[uuid].id for uuid in to_check
-                    if uuid in player_instance_map
+                    player_instance_map[player['uuid']].id for player in player_data
+                    if player['uuid'] in player_instance_map
                 ]
             ).exclude(query).update(ended=True)
-        except Exception as e:
-            logger.exception(e)
-
+    except Exception as e:
+        logger.exception(e)
 
     logger.info("Finished relationship checks successfully")
 

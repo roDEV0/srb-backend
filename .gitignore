@@ -7,3 +7,5 @@ migrations/*
 .zed
 
 __pycache__/
+
+*.log
